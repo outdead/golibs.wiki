@@ -67,7 +67,7 @@
 				
 				<option value="file5">github.com/outdead/golibs/jobticker/options.go (100.0%)</option>
 				
-				<option value="file6">github.com/outdead/golibs/logger/logger.go (0.0%)</option>
+				<option value="file6">github.com/outdead/golibs/logger/logger.go (45.5%)</option>
 				
 				<option value="file7">github.com/outdead/golibs/random/random.go (100.0%)</option>
 				
@@ -778,7 +778,7 @@ type Logger struct {
 
 // New creates and returns a new Logger instance with default JSON formatter.
 // The returned logger has no output set by default (uses stderr).
-func New() *Logger <span class="cov0" title="0">{
+func New() *Logger <span class="cov8" title="1">{
         logger := &amp;Logger{
                 Logger: logrus.New(),
         }
@@ -790,7 +790,7 @@ func New() *Logger <span class="cov0" title="0">{
 // AddOutput adds additional output writer to the logger.
 // This allows writing logs to multiple destinations simultaneously.
 // The new writer will be used in addition to any existing outputs.
-func (log *Logger) AddOutput(w io.Writer) <span class="cov0" title="0">{
+func (log *Logger) AddOutput(w io.Writer) <span class="cov8" title="1">{
         log.Out = io.MultiWriter(log.Out, w)
 }</span>
 
@@ -811,15 +811,9 @@ func (log *Logger) Customize() error <span class="cov0" title="0">{
         <span class="cov0" title="0">return nil</span>
 }
 
-// Writer returns the current writer used by the logger.
-// This can be used to redirect the logger's output or integrate with other systems.
-func (log *Logger) Writer() io.Writer <span class="cov0" title="0">{
-        return log.Logger.Writer()
-}</span>
-
 // Close implements the io.Closer interface for the Logger.
 // Currently, it doesn't perform any cleanup but is provided for future compatibility.
-func (log *Logger) Close() error <span class="cov0" title="0">{
+func (log *Logger) Close() error <span class="cov8" title="1">{
         return nil
 }</span>
 </pre>
