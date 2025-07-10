@@ -725,7 +725,7 @@ func (t *Ticker) executeHandler(startedAt time.Time) <span class="cov8" title="1
         }</span>
 
         <span class="cov8" title="1">if t.metrics != nil </span><span class="cov8" title="1">{
-                t.metrics.Observe(startedAt, time.Since(startedAt), err)
+                t.metrics.Observe(t.name, startedAt, time.Since(startedAt), err)
         }</span>
 }
 </pre>
