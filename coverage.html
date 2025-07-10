@@ -63,7 +63,7 @@
 				
 				<option value="file3">github.com/outdead/golibs/httpclient/config.go (100.0%)</option>
 				
-				<option value="file4">github.com/outdead/golibs/jobticker/jobticker.go (94.3%)</option>
+				<option value="file4">github.com/outdead/golibs/jobticker/jobticker.go (100.0%)</option>
 				
 				<option value="file5">github.com/outdead/golibs/jobticker/options.go (100.0%)</option>
 				
@@ -588,7 +588,7 @@ func New(name string, handler HandlerFunc, interval time.Duration, l Logger, opt
 // Returns:
 //
 //        *Ticker - started ticker instance (call Close when done).
-func Start(name string, handler HandlerFunc, interval time.Duration, l Logger, options ...Option) *Ticker <span class="cov0" title="0">{
+func Start(name string, handler HandlerFunc, interval time.Duration, l Logger, options ...Option) *Ticker <span class="cov8" title="1">{
         ti := New(name, handler, interval, l, options...)
         ti.Start()
 
