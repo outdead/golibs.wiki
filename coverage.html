@@ -57,7 +57,7 @@
 				
 				<option value="file0">github.com/outdead/golibs/extract/pointer.go (100.0%)</option>
 				
-				<option value="file1">github.com/outdead/golibs/files/file.go (0.0%)</option>
+				<option value="file1">github.com/outdead/golibs/files/file.go (91.8%)</option>
 				
 				<option value="file2">github.com/outdead/golibs/httpclient/client.go (94.1%)</option>
 				
@@ -148,99 +148,99 @@ const OwnerWritePerm = os.FileMode(0o755)
 
 // FileExists checks if a file exists and is not a directory before we
 // try using it to prevent further errors.
-func FileExists(filename string) bool <span class="cov0" title="0">{
+func FileExists(filename string) bool <span class="cov8" title="1">{
         info, err := os.Stat(filename)
-        if os.IsNotExist(err) </span><span class="cov0" title="0">{
+        if os.IsNotExist(err) </span><span class="cov8" title="1">{
                 return false
         }</span>
 
-        <span class="cov0" title="0">return !info.IsDir()</span>
+        <span class="cov8" title="1">return !info.IsDir()</span>
 }
 
 // FileCopy copies src file to destination path.
-func FileCopy(src string, destination string, perms ...os.FileMode) error <span class="cov0" title="0">{
+func FileCopy(src string, destination string, perms ...os.FileMode) error <span class="cov8" title="1">{
         perm := os.ModePerm
-        if len(perms) != 0 </span><span class="cov0" title="0">{
+        if len(perms) != 0 </span><span class="cov8" title="1">{
                 perm = perms[0]
         }</span>
 
-        <span class="cov0" title="0">input, err := os.ReadFile(src)
-        if err != nil </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">input, err := os.ReadFile(src)
+        if err != nil </span><span class="cov8" title="1">{
                 return err
         }</span>
 
-        <span class="cov0" title="0">return os.WriteFile(destination, input, perm)</span>
+        <span class="cov8" title="1">return os.WriteFile(destination, input, perm)</span>
 }
 
 // ReadStringFile reads file as string.
-func ReadStringFile(path string, name string) (string, error) <span class="cov0" title="0">{
+func ReadStringFile(path string, name string) (string, error) <span class="cov8" title="1">{
         b, err := os.ReadFile(path + "/" + name)
-        if err != nil </span><span class="cov0" title="0">{
+        if err != nil </span><span class="cov8" title="1">{
                 return "", err
         }</span>
 
-        <span class="cov0" title="0">return string(b), nil</span>
+        <span class="cov8" title="1">return string(b), nil</span>
 }
 
 // ReadBinFile reads file as slice of bytes.
-func ReadBinFile(path string, name string) ([]byte, error) <span class="cov0" title="0">{
+func ReadBinFile(path string, name string) ([]byte, error) <span class="cov8" title="1">{
         b, err := os.ReadFile(path + "/" + name)
         if err != nil </span><span class="cov0" title="0">{
                 return []byte{}, err
         }</span>
 
-        <span class="cov0" title="0">return b, nil</span>
+        <span class="cov8" title="1">return b, nil</span>
 }
 
 // WriteFileString writes string content to text file.
-func WriteFileString(path string, name string, value string) error <span class="cov0" title="0">{
+func WriteFileString(path string, name string, value string) error <span class="cov8" title="1">{
         fo, err := os.Create(path + "/" + name)
-        if err != nil </span><span class="cov0" title="0">{
+        if err != nil </span><span class="cov8" title="1">{
                 return err
         }</span>
 
-        <span class="cov0" title="0">if _, err := fo.WriteString(value); err != nil </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if _, err := fo.WriteString(value); err != nil </span><span class="cov0" title="0">{
                 return err
         }</span>
 
-        <span class="cov0" title="0">return nil</span>
+        <span class="cov8" title="1">return nil</span>
 }
 
 // CreateAndOpenFile creates file and open it foe recording.
-func CreateAndOpenFile(path string, fileName string, perms ...os.FileMode) (io.Writer, error) <span class="cov0" title="0">{
+func CreateAndOpenFile(path string, fileName string, perms ...os.FileMode) (io.Writer, error) <span class="cov8" title="1">{
         perm := OwnerWritePerm
-        if len(perms) != 0 </span><span class="cov0" title="0">{
+        if len(perms) != 0 </span><span class="cov8" title="1">{
                 perm = perms[0]
         }</span>
 
-        <span class="cov0" title="0">filePath := path
-        if filePath != "" </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">filePath := path
+        if filePath != "" </span><span class="cov8" title="1">{
                 // Not dependent on the transmitted "/".
                 filePath = strings.TrimRight(filePath, "/") + "/"
 
-                if err := MkdirAll(path); err != nil </span><span class="cov0" title="0">{
+                if err := MkdirAll(path); err != nil </span><span class="cov8" title="1">{
                         return nil, err
                 }</span>
         }
 
-        <span class="cov0" title="0">filePath += fileName
+        <span class="cov8" title="1">filePath += fileName
 
         f, err := os.OpenFile(filePath, os.O_WRONLY|os.O_CREATE|os.O_APPEND, perm)
         if err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
 
-        <span class="cov0" title="0">return f, nil</span>
+        <span class="cov8" title="1">return f, nil</span>
 }
 
 // StatTimes gets file stats info.
-func StatTimes(name string) (atime, mtime, ctime time.Time, err error) <span class="cov0" title="0">{
+func StatTimes(name string) (atime, mtime, ctime time.Time, err error) <span class="cov8" title="1">{
         info, err := os.Stat(name)
-        if err != nil </span><span class="cov0" title="0">{
+        if err != nil </span><span class="cov8" title="1">{
                 return
         }</span>
 
-        <span class="cov0" title="0">mtime = info.ModTime()
+        <span class="cov8" title="1">mtime = info.ModTime()
         stat := info.Sys().(*syscall.Stat_t) //nolint
         atime = time.Unix(stat.Atim.Sec, stat.Atim.Nsec)
         ctime = time.Unix(stat.Ctim.Sec, stat.Ctim.Nsec)
@@ -253,55 +253,55 @@ func StatTimes(name string) (atime, mtime, ctime time.Time, err error) <span cla
 // or else returns an error.
 // The permission bits perm (before umask) are used for all
 // directories that MkdirAll creates.
-func MkdirAll(path string, perm ...os.FileMode) error <span class="cov0" title="0">{
+func MkdirAll(path string, perm ...os.FileMode) error <span class="cov8" title="1">{
         _, err := os.Stat(path)
 
-        if os.IsNotExist(err) </span><span class="cov0" title="0">{
+        if os.IsNotExist(err) </span><span class="cov8" title="1">{
                 p := os.ModePerm
-                if len(perm) != 0 </span><span class="cov0" title="0">{
+                if len(perm) != 0 </span><span class="cov8" title="1">{
                         p = perm[0]
                 }</span>
 
-                <span class="cov0" title="0">return os.MkdirAll(path, p)</span>
+                <span class="cov8" title="1">return os.MkdirAll(path, p)</span>
         }
 
-        <span class="cov0" title="0">return err</span>
+        <span class="cov8" title="1">return err</span>
 }
 
 // GetDirNamesInFolder returns slice with directory names in path.
-func GetDirNamesInFolder(path string) ([]string, error) <span class="cov0" title="0">{
+func GetDirNamesInFolder(path string) ([]string, error) <span class="cov8" title="1">{
         items, err := os.ReadDir(path)
-        if err != nil </span><span class="cov0" title="0">{
+        if err != nil </span><span class="cov8" title="1">{
                 return make([]string, 0), fmt.Errorf("scan dirrectory: %w", err)
         }</span>
 
-        <span class="cov0" title="0">names := make([]string, 0, len(items))
+        <span class="cov8" title="1">names := make([]string, 0, len(items))
 
-        for _, item := range items </span><span class="cov0" title="0">{
-                if item.IsDir() </span><span class="cov0" title="0">{
+        for _, item := range items </span><span class="cov8" title="1">{
+                if item.IsDir() </span><span class="cov8" title="1">{
                         names = append(names, item.Name())
                 }</span>
         }
 
-        <span class="cov0" title="0">return names, nil</span>
+        <span class="cov8" title="1">return names, nil</span>
 }
 
 // GetFileNamesInFolder returns slice with file names in path.
-func GetFileNamesInFolder(path string) ([]string, error) <span class="cov0" title="0">{
+func GetFileNamesInFolder(path string) ([]string, error) <span class="cov8" title="1">{
         items, err := os.ReadDir(path)
         if err != nil </span><span class="cov0" title="0">{
                 return make([]string, 0), fmt.Errorf("scan dirrectory: %w", err)
         }</span>
 
-        <span class="cov0" title="0">names := make([]string, 0, len(items))
+        <span class="cov8" title="1">names := make([]string, 0, len(items))
 
-        for _, item := range items </span><span class="cov0" title="0">{
-                if !item.IsDir() </span><span class="cov0" title="0">{
+        for _, item := range items </span><span class="cov8" title="1">{
+                if !item.IsDir() </span><span class="cov8" title="1">{
                         names = append(names, item.Name())
                 }</span>
         }
 
-        <span class="cov0" title="0">return names, nil</span>
+        <span class="cov8" title="1">return names, nil</span>
 }
 
 // GetAbsPath returns an absolute path based on the input path and a default path.
@@ -323,27 +323,72 @@ func GetFileNamesInFolder(path string) ([]string, error) <span class="cov0" titl
 //
 //        absPath, err := GetAbsPath("config.json", "/etc/default/config.json")
 //        // Returns "/path/to/executable/config.json" if no error
-func GetAbsPath(path, defaultPath string) (string, error) <span class="cov0" title="0">{
+func GetAbsPath(path, defaultPath string) (string, error) <span class="cov8" title="1">{
+        // Use default path if input path is empty
+        if path == "" </span><span class="cov8" title="1">{
+                path = defaultPath
+        }</span>
+
         // Check if path is already in absolute, home-relative, or current-directory-relative form
-        if path != "" &amp;&amp; (string(path[0]) == "/" || strings.HasPrefix(path, "~/") || strings.HasPrefix(path, "./")) </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if path != "" &amp;&amp; (string(path[0]) == "/" || strings.HasPrefix(path, "~/") || strings.HasPrefix(path, "./")) </span><span class="cov8" title="1">{
                 return path, nil
         }</span>
 
         // Get the absolute path of the directory containing the executable
-        <span class="cov0" title="0">home, err := filepath.Abs(filepath.Dir(os.Args[0]))
+        <span class="cov8" title="1">home, err := filepath.Abs(filepath.Dir(os.Args[0]))
         if err != nil </span><span class="cov0" title="0">{
                 return "", err
         }</span>
 
-        // Use default path if input path is empty
-        <span class="cov0" title="0">if path == "" </span><span class="cov0" title="0">{
-                path = defaultPath
-        }</span>
-
         // Combine executable directory with the relative path
-        <span class="cov0" title="0">path = home + "/" + path
+        <span class="cov8" title="1">path = home + "/" + path
 
         return path, nil</span>
+}
+
+// ClearDir removes all contents of the specified directory while preserving
+// the directory itself. It traverses the directory recursively, deleting all
+// files, subdirectories, and symbolic links.
+//
+// Parameters:
+//
+//        dir - string path to the directory to be cleared
+//
+// Returns:
+//
+//        error - nil on success, or any error encountered during the operation
+//
+// Behavior details:
+//   - Preserves the original directory (only removes its contents)
+//   - Handles nested directory structures recursively
+//   - Follows symbolic links when deleting (removes link targets)
+//   - Stops and returns on the first error encountered
+//   - Returns nil if directory doesn't exist (consistent with os.RemoveAll)
+//
+// Example usage:
+//
+//        err := ClearDir("/tmp/workdir")
+//        if err != nil {
+//            log.Fatal("Failed to clear directory:", err)
+//        }
+//
+// Warning:
+//   - This is a destructive operation - deleted files cannot be recovered
+//   - The function will remove ALL contents without confirmation
+//   - Ensure proper permissions exist for all files/subdirectories.
+func ClearDir(dir string) error <span class="cov8" title="1">{
+        entries, err := os.ReadDir(dir)
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        <span class="cov8" title="1">for _, entry := range entries </span><span class="cov8" title="1">{
+                if err := os.RemoveAll(filepath.Join(dir, entry.Name())); err != nil </span><span class="cov0" title="0">{
+                        return err
+                }</span>
+        }
+
+        <span class="cov8" title="1">return nil</span>
 }
 </pre>
 		
