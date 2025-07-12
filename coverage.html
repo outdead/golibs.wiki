@@ -77,7 +77,7 @@
 				
 				<option value="file10">github.com/outdead/golibs/times/sqltime.go (100.0%)</option>
 				
-				<option value="file11">github.com/outdead/golibs/ttlcounter/counter.go (91.8%)</option>
+				<option value="file11">github.com/outdead/golibs/ttlcounter/counter.go (97.9%)</option>
 				
 				<option value="file12">github.com/outdead/golibs/ttlcounter/queue.go (100.0%)</option>
 				
@@ -1084,7 +1084,7 @@ type Counter struct {
 // and starts a background goroutine to periodically clean up expired items
 // If ttl &lt;= 0, DefaultTTL will be used.
 func New(ttl int) *Counter <span class="cov8" title="1">{
-        if ttl &lt;= 0 </span><span class="cov0" title="0">{
+        if ttl &lt;= 0 </span><span class="cov8" title="1">{
                 ttl = DefaultTTL
         }</span>
 
@@ -1103,7 +1103,7 @@ func New(ttl int) *Counter <span class="cov8" title="1">{
 }
 
 // Len returns the current number of items in the counter.
-func (c *Counter) Len() int <span class="cov0" title="0">{
+func (c *Counter) Len() int <span class="cov8" title="1">{
         c.mu.Lock()
         defer c.mu.Unlock()
 
@@ -1148,15 +1148,7 @@ func (c *Counter) Inc(key string) <span class="cov8" title="1">{
         <span class="cov8" title="1">item.value++
         item.access = now.Unix()
 
-        // Update expiration time in queue
-        for i, eqItem := range c.expQueue </span><span class="cov8" title="1">{
-                if eqItem.key == key </span><span class="cov8" title="1">{
-                        c.expQueue[i].expireAt = expireAt
-                        heap.Fix(&amp;c.expQueue, i)
-
-                        break</span>
-                }
-        }
+        c.updateKeyInQueue(key, expireAt)</span>
 }
 
 // Get returns the current value for the specified key
@@ -1188,16 +1180,8 @@ func (c *Counter) Touch(key string) int <span class="cov8" title="1">{
                 value = it.value
                 it.access = now.Unix()
 
-                // Update expiration time in queue
-                for i, eqItem := range c.expQueue </span><span class="cov8" title="1">{
-                        if eqItem.key == key </span><span class="cov8" title="1">{
-                                c.expQueue[i].expireAt = expireAt
-                                heap.Fix(&amp;c.expQueue, i)
-
-                                break</span>
-                        }
-                }
-        }
+                c.updateKeyInQueue(key, expireAt)
+        }</span>
 
         <span class="cov8" title="1">return value</span>
 }
@@ -1261,7 +1245,7 @@ func (c *Counter) Vacuum(now time.Time) <span class="cov8" title="1">{
 }
 
 // TTL returns the configured time-to-live in seconds.
-func (c *Counter) TTL() int <span class="cov0" title="0">{
+func (c *Counter) TTL() int <span class="cov8" title="1">{
         return int(c.ttl)
 }</span>
 
@@ -1271,7 +1255,7 @@ func (c *Counter) SetTTL(ttl int) <span class="cov8" title="1">{
         c.mu.Lock()
         defer c.mu.Unlock()
 
-        if ttl &lt;= 0 </span><span class="cov0" title="0">{
+        if ttl &lt;= 0 </span><span class="cov8" title="1">{
                 ttl = DefaultTTL
         }</span>
 
@@ -1319,6 +1303,18 @@ func (c *Counter) vacuumLoop() <span class="cov8" title="1">{
                         c.Vacuum(now)</span>
                 case &lt;-c.stop:<span class="cov8" title="1">
                         return</span>
+                }
+        }
+}
+
+// updateKeyInQueue updates expiration time in queue for key.
+func (c *Counter) updateKeyInQueue(key string, expireAt int64) <span class="cov8" title="1">{
+        for i, eqItem := range c.expQueue </span><span class="cov8" title="1">{
+                if eqItem.key == key </span><span class="cov8" title="1">{
+                        c.expQueue[i].expireAt = expireAt
+                        heap.Fix(&amp;c.expQueue, i)
+
+                        break</span>
                 }
         }
 }
