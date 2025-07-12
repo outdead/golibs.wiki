@@ -77,6 +77,10 @@
 				
 				<option value="file10">github.com/outdead/golibs/times/sqltime.go (100.0%)</option>
 				
+				<option value="file11">github.com/outdead/golibs/ttlcounter/counter.go (91.8%)</option>
+				
+				<option value="file12">github.com/outdead/golibs/ttlcounter/queue.go (100.0%)</option>
+				
 				</select>
 			</div>
 			<div id="legend">
@@ -351,12 +355,10 @@ func GetAbsPath(path, defaultPath string) (string, error) <span class="cov8" tit
 // files, subdirectories, and symbolic links.
 //
 // Parameters:
-//
-//        dir - string path to the directory to be cleared
+//   - dir - string path to the directory to be cleared
 //
 // Returns:
-//
-//        error - nil on success, or any error encountered during the operation
+//   - error - nil on success, or any error encountered during the operation
 //
 // Behavior details:
 //   - Preserves the original directory (only removes its contents)
@@ -1038,6 +1040,350 @@ func (t *SQLTime) Scan(v interface{}) error <span class="cov8" title="1">{
 
         <span class="cov8" title="1">return nil</span>
 }
+</pre>
+		
+		<pre class="file" id="file11" style="display: none">// Package ttlcounter provides a thread-safe TTL counter.
+// All methods are safe for concurrent use by multiple goroutines.
+// Could be useful for scenarios like rate limiting, tracking recent
+// activity, or any case where you need to count events but only care
+// about recent ones.
+package ttlcounter
+
+import (
+        "container/heap"
+        "sync"
+        "time"
+)
+
+const (
+        // DefaultTTL is the default time-to-live in seconds for counter items.
+        DefaultTTL = 1 // Seconds
+
+        // DefaultVacuumInterval is the default interval for automatic cleanup of expired items.
+        DefaultVacuumInterval = 1 * time.Second
+)
+
+// Item represents a counter item with a value and last access timestamp.
+type Item struct {
+        value  int   // The current counter value
+        access int64 // Unix timestamp of last access
+}
+
+// Counter is a TTL-based counter that automatically expires old entries.
+type Counter struct {
+        mu      sync.Mutex
+        items   map[string]*Item
+        ttl     int64 // Time-to-live in seconds for counter items
+        stop    chan struct{}
+        stopped sync.Once
+
+        expQueue expirationQueue // Priority queue for expiration
+}
+
+// New creates a new Counter with the specified TTL (in seconds)
+// and starts a background goroutine to periodically clean up expired items
+// If ttl &lt;= 0, DefaultTTL will be used.
+func New(ttl int) *Counter <span class="cov8" title="1">{
+        if ttl &lt;= 0 </span><span class="cov0" title="0">{
+                ttl = DefaultTTL
+        }</span>
+
+        <span class="cov8" title="1">counter := &amp;Counter{
+                items: make(map[string]*Item),
+                ttl:   int64(ttl),
+                stop:  make(chan struct{}),
+        }
+
+        heap.Init(&amp;counter.expQueue)
+
+        // Start a background goroutine to clean up expired items every second
+        go counter.vacuumLoop()
+
+        return counter</span>
+}
+
+// Len returns the current number of items in the counter.
+func (c *Counter) Len() int <span class="cov0" title="0">{
+        c.mu.Lock()
+        defer c.mu.Unlock()
+
+        return len(c.items)
+}</span>
+
+// Keys returns a slice of all existing keys in the counter
+// The order of keys is not guaranteed.
+func (c *Counter) Keys() []string <span class="cov8" title="1">{
+        c.mu.Lock()
+        defer c.mu.Unlock()
+
+        keys := make([]string, 0, len(c.items))
+        for k := range c.items </span><span class="cov8" title="1">{
+                keys = append(keys, k)
+        }</span>
+
+        <span class="cov8" title="1">return keys</span>
+}
+
+// Inc increments the counter for the specified key
+// If the key doesn't exist, it creates a new counter starting at 1
+// Updates the last access time to current time.
+func (c *Counter) Inc(key string) <span class="cov8" title="1">{
+        c.mu.Lock()
+        defer c.mu.Unlock()
+
+        now := time.Now()
+        expireAt := now.Unix() + c.ttl
+
+        item, ok := c.items[key]
+        if !ok </span><span class="cov8" title="1">{
+                item = &amp;Item{}
+                c.items[key] = item
+
+                heap.Push(&amp;c.expQueue, &amp;expirationItem{
+                        key:      key,
+                        expireAt: expireAt,
+                })
+        }</span>
+
+        <span class="cov8" title="1">item.value++
+        item.access = now.Unix()
+
+        // Update expiration time in queue
+        for i, eqItem := range c.expQueue </span><span class="cov8" title="1">{
+                if eqItem.key == key </span><span class="cov8" title="1">{
+                        c.expQueue[i].expireAt = expireAt
+                        heap.Fix(&amp;c.expQueue, i)
+
+                        break</span>
+                }
+        }
+}
+
+// Get returns the current value for the specified key
+// Returns 0 if the key doesn't exist
+// Note: This doesn't update the last access time.
+func (c *Counter) Get(key string) int <span class="cov8" title="1">{
+        c.mu.Lock()
+        defer c.mu.Unlock()
+
+        var value int
+        if it, ok := c.items[key]; ok </span><span class="cov8" title="1">{
+                value = it.value
+        }</span>
+
+        <span class="cov8" title="1">return value</span>
+}
+
+// Touch returns the current value for the specified key and resets last access time.
+// Returns 0 if the key doesn't exist.
+func (c *Counter) Touch(key string) int <span class="cov8" title="1">{
+        c.mu.Lock()
+        defer c.mu.Unlock()
+
+        now := time.Now()
+        expireAt := now.Unix() + c.ttl
+
+        var value int
+        if it, ok := c.items[key]; ok </span><span class="cov8" title="1">{
+                value = it.value
+                it.access = now.Unix()
+
+                // Update expiration time in queue
+                for i, eqItem := range c.expQueue </span><span class="cov8" title="1">{
+                        if eqItem.key == key </span><span class="cov8" title="1">{
+                                c.expQueue[i].expireAt = expireAt
+                                heap.Fix(&amp;c.expQueue, i)
+
+                                break</span>
+                        }
+                }
+        }
+
+        <span class="cov8" title="1">return value</span>
+}
+
+// Del removes the specified key from the counter.
+// If the key doesn't exist, nothing happens.
+func (c *Counter) Del(key string) <span class="cov8" title="1">{
+        c.mu.Lock()
+        defer c.mu.Unlock()
+
+        delete(c.items, key)
+}</span>
+
+// Reset sets the counter value to 0 while keeping the key and updating access time.
+func (c *Counter) Reset(key string) <span class="cov8" title="1">{
+        c.mu.Lock()
+        defer c.mu.Unlock()
+
+        if item, ok := c.items[key]; ok </span><span class="cov8" title="1">{
+                item.value = 0
+                item.access = time.Now().Unix()
+        }</span>
+}
+
+// Expire returns how many seconds until the key expires
+// Returns a negative number if the key is already expired
+// Returns 0 if the key doesn't exist.
+func (c *Counter) Expire(key string) int <span class="cov8" title="1">{
+        c.mu.Lock()
+        defer c.mu.Unlock()
+
+        if v, ok := c.items[key]; ok </span><span class="cov8" title="1">{
+                return -int(time.Now().Unix() - v.access - c.ttl)
+        }</span>
+
+        <span class="cov0" title="0">return 0</span>
+}
+
+// Vacuum cleans up expired items based on the provided current time
+// Called automatically by the background goroutine.
+func (c *Counter) Vacuum(now time.Time) <span class="cov8" title="1">{
+        c.mu.Lock()
+        defer c.mu.Unlock()
+
+        for c.expQueue.Len() &gt; 0 </span><span class="cov8" title="1">{
+                // Peek at the next item to expire
+                item := c.expQueue[0]
+                if item.expireAt &gt; now.Unix() </span><span class="cov8" title="1">{
+                        // No more items to expire
+                        break</span>
+                }
+
+                // Remove from heap
+                <span class="cov8" title="1">heap.Pop(&amp;c.expQueue)
+
+                // Only delete if not updated since expiration was scheduled
+                if storedItem, exists := c.items[item.key]; exists &amp;&amp; storedItem.access &lt;= item.expireAt-c.ttl </span><span class="cov8" title="1">{
+                        delete(c.items, item.key)
+                }</span>
+        }
+}
+
+// TTL returns the configured time-to-live in seconds.
+func (c *Counter) TTL() int <span class="cov0" title="0">{
+        return int(c.ttl)
+}</span>
+
+// SetTTL updates the time-to-live for counter items
+// If ttl &lt;= 0, DefaultTTL will be used.
+func (c *Counter) SetTTL(ttl int) <span class="cov8" title="1">{
+        c.mu.Lock()
+        defer c.mu.Unlock()
+
+        if ttl &lt;= 0 </span><span class="cov0" title="0">{
+                ttl = DefaultTTL
+        }</span>
+
+        <span class="cov8" title="1">oldTTL := c.ttl
+        c.ttl = int64(ttl)
+
+        if oldTTL == c.ttl </span><span class="cov0" title="0">{
+                return
+        }</span>
+
+        <span class="cov8" title="1">newQueue := make(expirationQueue, 0, len(c.expQueue))
+
+        // Update expiration time in queue
+        for _, item := range c.expQueue </span><span class="cov8" title="1">{
+                accessTime := item.expireAt - oldTTL
+                newExpire := accessTime + c.ttl
+
+                newQueue = append(newQueue, &amp;expirationItem{
+                        key:      item.key,
+                        expireAt: newExpire,
+                })
+        }</span>
+
+        <span class="cov8" title="1">c.expQueue = newQueue
+        heap.Init(&amp;c.expQueue)</span>
+}
+
+// Close stops the background cleanup goroutine
+// Safe to call multiple times.
+func (c *Counter) Close() <span class="cov8" title="1">{
+        c.stopped.Do(func() </span><span class="cov8" title="1">{
+                close(c.stop)
+        }</span>)
+}
+
+// vacuumLoop runs in a goroutine and periodically calls Vacuum
+// until the counter is closed.
+func (c *Counter) vacuumLoop() <span class="cov8" title="1">{
+        ticker := time.NewTicker(DefaultVacuumInterval)
+        defer ticker.Stop()
+
+        for </span><span class="cov8" title="1">{
+                select </span>{
+                case now := &lt;-ticker.C:<span class="cov8" title="1">
+                        c.Vacuum(now)</span>
+                case &lt;-c.stop:<span class="cov8" title="1">
+                        return</span>
+                }
+        }
+}
+</pre>
+		
+		<pre class="file" id="file12" style="display: none">package ttlcounter
+
+// expirationItem represents an entry in the expiration priority queue.
+// It tracks when a specific key should expire from the counter.
+type expirationItem struct {
+        key      string // The counter key this entry refers to
+        expireAt int64  // Unix timestamp when this item should expire
+        index    int    // Current position in the heap (maintained by heap.Interface)
+}
+
+// expirationQueue implements heap.Interface and manages items in expiration order.
+// The queue is a min-heap where the item with earliest expiration is at index 0.
+type expirationQueue []*expirationItem //nolint: recvcheck, lll // Pointer receiver and non-pointer receiver needed for interface.
+
+// Len returns the number of items in the queue.
+// This satisfies the heap.Interface requirement.
+func (eq expirationQueue) Len() int <span class="cov8" title="1">{ return len(eq) }</span>
+
+// Less compares two items by their expiration time.
+// Returns true if item at i expires earlier than item at j.
+// This satisfies the heap.Interface requirement and defines the heap ordering.
+func (eq expirationQueue) Less(i, j int) bool <span class="cov8" title="1">{
+        return eq[i].expireAt &lt; eq[j].expireAt
+}</span>
+
+// Swap exchanges the positions of two items in the queue.
+// It updates their index fields to maintain consistency.
+// This satisfies the heap.Interface requirement.
+func (eq expirationQueue) Swap(i, j int) <span class="cov8" title="1">{
+        eq[i], eq[j] = eq[j], eq[i]
+        eq[i].index = i
+        eq[j].index = j
+}</span>
+
+// Push adds an item to the queue.
+// The item must be of type *expirationItem.
+// This satisfies the heap.Interface requirement.
+// Note: This is used by heap.Push, not typically called directly.
+func (eq *expirationQueue) Push(x interface{}) <span class="cov8" title="1">{
+        n := len(*eq)
+
+        if item, ok := x.(*expirationItem); ok </span><span class="cov8" title="1">{
+                item.index = n
+                *eq = append(*eq, item)
+        }</span>
+}
+
+// Pop removes and returns the item at the end of the queue.
+// The heap package calls this after moving the earliest item to index 0.
+// This satisfies the heap.Interface requirement.
+// Note: This is used by heap.Pop, not typically called directly.
+func (eq *expirationQueue) Pop() interface{} <span class="cov8" title="1">{
+        old := *eq
+        n := len(old)
+        item := old[n-1]
+        item.index = -1 // Mark as removed for safety
+        *eq = old[0 : n-1]
+
+        return item
+}</span>
 </pre>
 		
 		</div>
