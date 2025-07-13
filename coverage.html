@@ -67,19 +67,21 @@
 				
 				<option value="file5">github.com/outdead/golibs/jobticker/options.go (100.0%)</option>
 				
-				<option value="file6">github.com/outdead/golibs/logger/logger.go (45.5%)</option>
+				<option value="file6">github.com/outdead/golibs/logger/logger.go (19.4%)</option>
 				
-				<option value="file7">github.com/outdead/golibs/random/random.go (100.0%)</option>
+				<option value="file7">github.com/outdead/golibs/logger/options.go (0.0%)</option>
 				
-				<option value="file8">github.com/outdead/golibs/times/format.go (100.0%)</option>
+				<option value="file8">github.com/outdead/golibs/random/random.go (100.0%)</option>
 				
-				<option value="file9">github.com/outdead/golibs/times/parse.go (100.0%)</option>
+				<option value="file9">github.com/outdead/golibs/times/format.go (100.0%)</option>
 				
-				<option value="file10">github.com/outdead/golibs/times/sqltime.go (100.0%)</option>
+				<option value="file10">github.com/outdead/golibs/times/parse.go (100.0%)</option>
 				
-				<option value="file11">github.com/outdead/golibs/ttlcounter/counter.go (97.9%)</option>
+				<option value="file11">github.com/outdead/golibs/times/sqltime.go (100.0%)</option>
 				
-				<option value="file12">github.com/outdead/golibs/ttlcounter/queue.go (100.0%)</option>
+				<option value="file12">github.com/outdead/golibs/ttlcounter/counter.go (97.9%)</option>
+				
+				<option value="file13">github.com/outdead/golibs/ttlcounter/queue.go (100.0%)</option>
 				
 				</select>
 			</div>
@@ -803,24 +805,25 @@ import (
         "io"
         "time"
 
+        "github.com/bwmarrin/discordgo"
+        "github.com/outdead/discordbotrus"
         "github.com/outdead/golibs/files"
         "github.com/sirupsen/logrus"
 )
 
-// Config represents the configuration structure for the logger.
-// It includes settings for log level and file output configuration.
-type Config struct {
-        Level string `json:"level" yaml:"level"`
-        File  struct {
-                Path   string `json:"path"   yaml:"path"`
-                Layout string `json:"layout" yaml:"layout"`
-        } `json:"file" yaml:"file"`
+// Hook includes logrus.Hook interface and describes Close method.
+type Hook interface {
+        logrus.Hook
+        Close() error
 }
 
 // Logger wraps logrus.Logger with additional configuration and methods.
 type Logger struct {
-        config Config
         *logrus.Logger
+        config Config
+
+        discordHook    Hook
+        discordSession *discordgo.Session
 }
 
 // New creates and returns a new Logger instance with default JSON formatter.
@@ -841,12 +844,57 @@ func (log *Logger) AddOutput(w io.Writer) <span class="cov8" title="1">{
         log.Out = io.MultiWriter(log.Out, w)
 }</span>
 
-// Customize configures the logger based on its configuration.
-// If file output is configured, it creates and opens the log file
-// using the specified path and layout for rotation.
-// Returns an error if file creation fails.
-func (log *Logger) Customize() error <span class="cov0" title="0">{
-        if log.config.File.Layout != "" </span><span class="cov0" title="0">{
+// SetConfig applies a new configuration to the Logger and configures all required outputs.
+// It handles the following configuration aspects:
+//   - Core logger settings (log level)
+//   - File output configuration (if specified)
+//   - Discord hook setup (if configured)
+//
+// Parameters:
+//   - cfg: Pointer to Config struct containing all logger settings. Must not be nil.
+//   - options: Optional variadic list of Option functions to modify logger behavior.
+//
+// Returns:
+//   - error: Returns ErrInvalidConfig if cfg is nil or contains invalid settings.
+//     Returns file creation errors if file logging is configured.
+//     Returns Discord hook initialization errors if Discord logging is configured.
+//
+// Usage:
+//
+//        err := logger.SetConfig(&amp;Config{
+//            Level: "info",
+//            File: FileConfig{Path: "/var/log", Layout: "2006-01-02.log"},
+//        })
+//        if err != nil {
+//            // handle error
+//        }
+//
+// Notes:
+//   - This function is not concurrent-safe and should not be called while the logger is in use.
+//   - Replaces all previous configuration when called.
+//   - File outputs are created immediately if specified in config.
+//   - Discord hooks are initialized immediately if configured.
+func (log *Logger) SetConfig(cfg *Config, options ...Option) error <span class="cov0" title="0">{
+        if cfg == nil </span><span class="cov0" title="0">{
+                return ErrInvalidConfig
+        }</span>
+
+        <span class="cov0" title="0">log.config = *cfg
+
+        for _, option := range options </span><span class="cov0" title="0">{
+                option(log)
+        }</span>
+
+        <span class="cov0" title="0">if cfg.Level != "" </span><span class="cov0" title="0">{
+                logrusLevel, err := logrus.ParseLevel(cfg.Level)
+                if err != nil </span><span class="cov0" title="0">{
+                        return fmt.Errorf("%w: %w", ErrInvalidConfig, err)
+                }</span>
+
+                <span class="cov0" title="0">log.Level = logrusLevel</span>
+        }
+
+        <span class="cov0" title="0">if log.config.File.Layout != "" </span><span class="cov0" title="0">{
                 file, err := files.CreateAndOpenFile(log.config.File.Path, time.Now().Format(log.config.File.Layout))
                 if err != nil </span><span class="cov0" title="0">{
                         return fmt.Errorf("create logger file hook: %w", err)
@@ -855,17 +903,52 @@ func (log *Logger) Customize() error <span class="cov0" title="0">{
                 <span class="cov0" title="0">log.AddOutput(file)</span>
         }
 
+        <span class="cov0" title="0">if cfg.Discord.ChannelID != "" </span><span class="cov0" title="0">{
+                var err error
+
+                if cfg.Discord.Token != "" </span><span class="cov0" title="0">{
+                        log.discordHook, err = discordbotrus.New(&amp;cfg.Discord)
+                }</span> else<span class="cov0" title="0"> {
+                        log.discordHook, err = discordbotrus.New(&amp;cfg.Discord, discordbotrus.WithSession(log.discordSession))
+                }</span>
+
+                <span class="cov0" title="0">if err != nil </span><span class="cov0" title="0">{
+                        return fmt.Errorf("create logrus discord hook error: %w", err)
+                }</span>
+
+                <span class="cov0" title="0">log.AddHook(log.discordHook)</span>
+        }
+
         <span class="cov0" title="0">return nil</span>
 }
 
 // Close implements the io.Closer interface for the Logger.
 // Currently, it doesn't perform any cleanup but is provided for future compatibility.
 func (log *Logger) Close() error <span class="cov8" title="1">{
-        return nil
-}</span>
+        if log.discordHook != nil </span><span class="cov0" title="0">{
+                return log.discordHook.Close()
+        }</span>
+
+        <span class="cov8" title="1">return nil</span>
+}
 </pre>
 		
-		<pre class="file" id="file7" style="display: none">package random
+		<pre class="file" id="file7" style="display: none">package logger
+
+import (
+        "github.com/bwmarrin/discordgo"
+)
+
+type Option func(log *Logger)
+
+func WithDiscordSession(session *discordgo.Session) Option <span class="cov0" title="0">{
+        return func(log *Logger) </span><span class="cov0" title="0">{
+                log.discordSession = session
+        }</span>
+}
+</pre>
+		
+		<pre class="file" id="file8" style="display: none">package random
 
 import (
         crand "crypto/rand"
@@ -884,7 +967,7 @@ func IntStrong(from, to int) int <span class="cov8" title="1">{
 }</span>
 </pre>
 		
-		<pre class="file" id="file8" style="display: none">package times
+		<pre class="file" id="file9" style="display: none">package times
 
 import (
         "fmt"
@@ -925,7 +1008,7 @@ func FmtDuration(duration time.Duration) string <span class="cov8" title="1">{
 }
 </pre>
 		
-		<pre class="file" id="file9" style="display: none">package times
+		<pre class="file" id="file10" style="display: none">package times
 
 import (
         "errors"
@@ -987,7 +1070,7 @@ func ParseOnlyTimeSafe(strtime string) (hour, minute, second uint) <span class="
 }</span>
 </pre>
 		
-		<pre class="file" id="file10" style="display: none">// Package times provides custom time handling utilities.
+		<pre class="file" id="file11" style="display: none">// Package times provides custom time handling utilities.
 package times
 
 import (
@@ -1042,7 +1125,7 @@ func (t *SQLTime) Scan(v interface{}) error <span class="cov8" title="1">{
 }
 </pre>
 		
-		<pre class="file" id="file11" style="display: none">// Package ttlcounter provides a thread-safe TTL counter.
+		<pre class="file" id="file12" style="display: none">// Package ttlcounter provides a thread-safe TTL counter.
 // All methods are safe for concurrent use by multiple goroutines.
 // Could be useful for scenarios like rate limiting, tracking recent
 // activity, or any case where you need to count events but only care
@@ -1320,7 +1403,7 @@ func (c *Counter) updateKeyInQueue(key string, expireAt int64) <span class="cov8
 }
 </pre>
 		
-		<pre class="file" id="file12" style="display: none">package ttlcounter
+		<pre class="file" id="file13" style="display: none">package ttlcounter
 
 // expirationItem represents an entry in the expiration priority queue.
 // It tracks when a specific key should expire from the counter.
