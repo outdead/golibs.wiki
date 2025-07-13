@@ -55,7 +55,7 @@
 			<div id="nav">
 				<select id="files">
 				
-				<option value="file0">github.com/outdead/golibs/bash/bash.go (80.0%)</option>
+				<option value="file0">github.com/outdead/golibs/bash/bash.go (88.3%)</option>
 				
 				<option value="file1">github.com/outdead/golibs/extract/pointer.go (100.0%)</option>
 				
@@ -218,14 +218,14 @@ func Execute(name string, args ...string) (string, error) <span class="cov8" tit
 //   - params: optional count parameter (default 20)
 //
 // Returns list of files or error if command fails.
-func GetLargeFileList(path, ext string, params ...int) (string, error) <span class="cov0" title="0">{
+func GetLargeFileList(path, mask string, params ...int) (string, error) <span class="cov8" title="1">{
         count := "20"
-        if len(params) &gt; 0 </span><span class="cov0" title="0">{
+        if len(params) &gt; 0 </span><span class="cov8" title="1">{
                 count = strconv.Itoa(params[0])
         }</span>
 
-        <span class="cov0" title="0">args := []string{
-                "-c", "ls " + path + " -hSRs | egrep 'map_[0-9]+_[0-9]+" + ext + "' | head -" + count,
+        <span class="cov8" title="1">args := []string{
+                "-c", "ls " + path + " -hSRs | egrep '" + mask + "' | head -" + count,
         }
 
         return Execute(commandBash, args...)</span>
