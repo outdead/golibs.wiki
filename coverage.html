@@ -69,7 +69,7 @@
 				
 				<option value="file6">github.com/outdead/golibs/jobticker/options.go (100.0%)</option>
 				
-				<option value="file7">github.com/outdead/golibs/logger/logger.go (19.4%)</option>
+				<option value="file7">github.com/outdead/golibs/logger/logger.go (67.7%)</option>
 				
 				<option value="file8">github.com/outdead/golibs/logger/options.go (0.0%)</option>
 				
@@ -1389,36 +1389,36 @@ func (log *Logger) AddOutput(w io.Writer) <span class="cov8" title="1">{
 //   - Replaces all previous configuration when called.
 //   - File outputs are created immediately if specified in config.
 //   - Discord hooks are initialized immediately if configured.
-func (log *Logger) SetConfig(cfg *Config, options ...Option) error <span class="cov0" title="0">{
-        if cfg == nil </span><span class="cov0" title="0">{
+func (log *Logger) SetConfig(cfg *Config, options ...Option) error <span class="cov8" title="1">{
+        if cfg == nil </span><span class="cov8" title="1">{
                 return ErrInvalidConfig
         }</span>
 
-        <span class="cov0" title="0">log.config = *cfg
+        <span class="cov8" title="1">log.config = *cfg
 
         for _, option := range options </span><span class="cov0" title="0">{
                 option(log)
         }</span>
 
-        <span class="cov0" title="0">if cfg.Level != "" </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if cfg.Level != "" </span><span class="cov8" title="1">{
                 logrusLevel, err := logrus.ParseLevel(cfg.Level)
-                if err != nil </span><span class="cov0" title="0">{
+                if err != nil </span><span class="cov8" title="1">{
                         return fmt.Errorf("%w: %w", ErrInvalidConfig, err)
                 }</span>
 
-                <span class="cov0" title="0">log.Level = logrusLevel</span>
+                <span class="cov8" title="1">log.Level = logrusLevel</span>
         }
 
-        <span class="cov0" title="0">if log.config.File.Layout != "" </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if log.config.File.Layout != "" </span><span class="cov8" title="1">{
                 file, err := files.CreateAndOpenFile(log.config.File.Path, time.Now().Format(log.config.File.Layout))
                 if err != nil </span><span class="cov0" title="0">{
                         return fmt.Errorf("create logger file hook: %w", err)
                 }</span>
 
-                <span class="cov0" title="0">log.AddOutput(file)</span>
+                <span class="cov8" title="1">log.AddOutput(file)</span>
         }
 
-        <span class="cov0" title="0">if cfg.Discord.ChannelID != "" </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if cfg.Discord.ChannelID != "" </span><span class="cov0" title="0">{
                 var err error
 
                 if cfg.Discord.Token != "" </span><span class="cov0" title="0">{
@@ -1434,7 +1434,7 @@ func (log *Logger) SetConfig(cfg *Config, options ...Option) error <span class="
                 <span class="cov0" title="0">log.AddHook(log.discordHook)</span>
         }
 
-        <span class="cov0" title="0">return nil</span>
+        <span class="cov8" title="1">return nil</span>
 }
 
 // Close implements the io.Closer interface for the Logger.
