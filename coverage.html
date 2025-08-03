@@ -65,23 +65,35 @@
 				
 				<option value="file4">github.com/outdead/golibs/httpclient/config.go (100.0%)</option>
 				
-				<option value="file5">github.com/outdead/golibs/jobticker/jobticker.go (100.0%)</option>
+				<option value="file5">github.com/outdead/golibs/httpserver/problemdetails/binder.go (0.0%)</option>
 				
-				<option value="file6">github.com/outdead/golibs/jobticker/options.go (100.0%)</option>
+				<option value="file6">github.com/outdead/golibs/httpserver/problemdetails/error.go (0.0%)</option>
 				
-				<option value="file7">github.com/outdead/golibs/logger/logger.go (67.7%)</option>
+				<option value="file7">github.com/outdead/golibs/httpserver/problemdetails/responder.go (0.0%)</option>
 				
-				<option value="file8">github.com/outdead/golibs/logger/options.go (0.0%)</option>
+				<option value="file8">github.com/outdead/golibs/httpserver/server.go (0.0%)</option>
 				
-				<option value="file9">github.com/outdead/golibs/random/random.go (100.0%)</option>
+				<option value="file9">github.com/outdead/golibs/httpserver/validator/error.go (0.0%)</option>
 				
-				<option value="file10">github.com/outdead/golibs/times/format.go (100.0%)</option>
+				<option value="file10">github.com/outdead/golibs/httpserver/validator/validator.go (0.0%)</option>
 				
-				<option value="file11">github.com/outdead/golibs/times/parse.go (100.0%)</option>
+				<option value="file11">github.com/outdead/golibs/jobticker/jobticker.go (100.0%)</option>
 				
-				<option value="file12">github.com/outdead/golibs/times/sqltime.go (100.0%)</option>
+				<option value="file12">github.com/outdead/golibs/jobticker/options.go (100.0%)</option>
 				
-				<option value="file13">github.com/outdead/golibs/ttlcounter/counter.go (95.9%)</option>
+				<option value="file13">github.com/outdead/golibs/logger/logger.go (67.7%)</option>
+				
+				<option value="file14">github.com/outdead/golibs/logger/options.go (0.0%)</option>
+				
+				<option value="file15">github.com/outdead/golibs/random/random.go (100.0%)</option>
+				
+				<option value="file16">github.com/outdead/golibs/times/format.go (100.0%)</option>
+				
+				<option value="file17">github.com/outdead/golibs/times/parse.go (100.0%)</option>
+				
+				<option value="file18">github.com/outdead/golibs/times/sqltime.go (100.0%)</option>
+				
+				<option value="file19">github.com/outdead/golibs/ttlcounter/counter.go (95.9%)</option>
 				
 				</select>
 			</div>
@@ -1075,7 +1087,542 @@ func (cfg *Config) SetDefaults() <span class="cov8" title="1">{
 }
 </pre>
 		
-		<pre class="file" id="file5" style="display: none">// Package jobticker provides a managed ticker for periodic job execution.
+		<pre class="file" id="file5" style="display: none">package problemdetails
+
+import (
+        "encoding/json"
+        "errors"
+
+        "github.com/labstack/echo/v4"
+        "github.com/outdead/golibs/httpserver/validator"
+)
+
+type Binder struct {
+        logger Logger
+}
+
+// NewBinder creates and returns new Binder instance.
+func NewBinder(l Logger) *Binder <span class="cov0" title="0">{
+        return &amp;Binder{
+                logger: l,
+        }
+}</span>
+
+// Bind parses echo Context to data structure. Returns en error if data is invalid.
+func (b *Binder) Bind(c echo.Context, req interface{}) error <span class="cov0" title="0">{
+        if err := c.Bind(req); err != nil </span><span class="cov0" title="0">{
+                var t *json.UnmarshalTypeError
+                if ok := errors.As(err, &amp;t); ok </span><span class="cov0" title="0">{
+                        return validator.NewValidationError(t.Field, err.Error())
+                }</span>
+
+                // TODO: There is no way to get field names of int, time.Time, uuid.CartUUID if got incorrect data.
+                <span class="cov0" title="0">return validator.NewValidationError("", err.Error())</span>
+        }
+
+        <span class="cov0" title="0">return nil</span>
+}
+
+// BindAndValidate parses echo Context to data structure and validate received
+// data. Returns en error if data is invalid.
+func (b *Binder) BindAndValidate(c echo.Context, req interface{}) error <span class="cov0" title="0">{
+        if err := b.Bind(c, req); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        <span class="cov0" title="0">return c.Validate(req)</span>
+}
+</pre>
+		
+		<pre class="file" id="file6" style="display: none">package problemdetails
+
+import (
+        "errors"
+        "fmt"
+        "net/http"
+
+        "github.com/labstack/echo/v4"
+        "github.com/outdead/golibs/httpserver/validator"
+)
+
+// Error types for RFC-7807 Problem Details format.
+// See: https://datatracker.ietf.org/doc/html/rfc7807
+const (
+        TypeValidation          = "validation-error"
+        TypeUnauthorized        = "unauthorized"
+        TypeForbidden           = "forbidden"
+        TypeNotFound            = "data-not-found"
+        TypeInternalServerError = "internal-server-error"
+        TypeHTTP                = "http-error"
+)
+
+// Titles for RFC-7807 Problem Details format.
+const (
+        TitleValidation          = "Your request parameters didn't validate."
+        TitleUnauthorized        = "Your request has not been applied."
+        TitleForbidden           = "Your request has been forbidden."
+        TitleNotFound            = "Not Found"
+        TitleInternalServerError = "Internal Server Error"
+)
+
+// Statuses for RFC-7807 Problem Details format.
+const (
+        StatusValidation          = http.StatusBadRequest          // 400
+        StatusUnauthorized        = http.StatusUnauthorized        // 401
+        StatusForbidden           = http.StatusForbidden           // 403
+        StatusNotFound            = http.StatusNotFound            // 404
+        StatusBusinessError       = http.StatusUnprocessableEntity // 422
+        StatusInternalServerError = http.StatusInternalServerError // 500
+)
+
+// Error contains error in RFC-7807 Problem Details format.
+type Error struct {
+        Type   string `json:"type"`
+        Title  string `json:"title"`
+        Status int    `json:"status"`
+        Detail string `json:"detail,omitempty"`
+        // InvalidParams contains the explanation of errors in RFC-7807 format.
+        InvalidParams validator.ValidationErrors `json:"invalid-params,omitempty"` //nolint
+}
+
+// Error represents an error condition, with the nil value representing no error.
+func (e *Error) Error() string <span class="cov0" title="0">{
+        msg := fmt.Sprintf("%d %s: %s", e.Status, e.Type, e.Title)
+        if len(e.InvalidParams) != 0 </span><span class="cov0" title="0">{
+                msg += " - " + e.InvalidParams.Error()
+        }</span>
+
+        <span class="cov0" title="0">return msg</span>
+}
+
+func NewError(err error) *Error <span class="cov0" title="0">{
+        body := NewInternalServerError()
+
+        if ok := errors.As(err, &amp;body); !ok </span><span class="cov0" title="0">{
+                switch e := err.(type) </span>{ //nolint:errorlint, varnamelen // errors.As is too annoying in this case.
+                case *validator.ValidationError:<span class="cov0" title="0">
+                        body = NewValidationError(*e)
+                        if e.Name == "" </span><span class="cov0" title="0">{
+                                body.Detail = e.Reason
+                        }</span>
+                case validator.ValidationErrors:<span class="cov0" title="0">
+                        body = NewValidationError(e...)</span>
+                case *echo.HTTPError:<span class="cov0" title="0">
+                        body = NewHTTPError(e)</span>
+                default:<span class="cov0" title="0">
+                        if errors.Is(err, validator.ErrNotFound) </span><span class="cov0" title="0">{
+                                body = NewNotFoundError(err)
+                        }</span>
+                }
+        }
+
+        <span class="cov0" title="0">return body</span>
+}
+
+func NewValidationError(err ...validator.ValidationError) *Error <span class="cov0" title="0">{
+        return &amp;Error{
+                Type:          TypeValidation,
+                Title:         TitleValidation,
+                Status:        StatusValidation,
+                Detail:        "",
+                InvalidParams: err,
+        }
+}</span>
+
+func NewUnauthorizedError(err ...validator.ValidationError) *Error <span class="cov0" title="0">{
+        return &amp;Error{
+                Type:          TypeUnauthorized,
+                Title:         TitleUnauthorized,
+                Status:        StatusUnauthorized,
+                Detail:        "",
+                InvalidParams: err,
+        }
+}</span>
+
+func NewForbiddenError(err ...validator.ValidationError) *Error <span class="cov0" title="0">{
+        return &amp;Error{
+                Type:          TypeForbidden,
+                Title:         TitleForbidden,
+                Status:        StatusForbidden,
+                Detail:        "",
+                InvalidParams: err,
+        }
+}</span>
+
+func NewNotFoundError(err error) *Error <span class="cov0" title="0">{
+        return &amp;Error{
+                Type:   TypeNotFound,
+                Title:  TitleNotFound,
+                Status: StatusNotFound,
+                Detail: err.Error(),
+        }
+}</span>
+
+func NewInternalServerError() *Error <span class="cov0" title="0">{
+        return &amp;Error{
+                Type:   TypeInternalServerError,
+                Title:  TitleInternalServerError,
+                Status: StatusInternalServerError,
+                Detail: TitleInternalServerError,
+        }
+}</span>
+
+func NewHTTPError(err *echo.HTTPError) *Error <span class="cov0" title="0">{
+        detail, _ := err.Message.(string)
+
+        return &amp;Error{
+                Type:   TypeHTTP,
+                Title:  http.StatusText(err.Code),
+                Status: err.Code,
+                Detail: detail,
+        }
+}</span>
+</pre>
+		
+		<pre class="file" id="file7" style="display: none">package problemdetails
+
+import (
+        "fmt"
+        "net/http"
+
+        "github.com/labstack/echo/v4"
+)
+
+// Responder wraps on echo Context to be used on echo HTTP handlers to
+// construct an HTTP response.
+type Responder struct {
+        logger Logger
+}
+
+// NewResponder creates and returns pointer to Responder.
+func NewResponder(l Logger) *Responder <span class="cov0" title="0">{
+        return &amp;Responder{l}
+}</span>
+
+// ServeResult sends a JSON response with the result data.
+func (r *Responder) ServeResult(c echo.Context, i interface{}) error <span class="cov0" title="0">{
+        return c.JSON(http.StatusOK, i)
+}</span>
+
+// ServeError sends a JSON error response with status code.
+func (r *Responder) ServeError(c echo.Context, err error, logPrefix ...string) error <span class="cov0" title="0">{
+        if err == nil </span><span class="cov0" title="0">{
+                return nil
+        }</span>
+
+        <span class="cov0" title="0">body := NewError(err)
+
+        if body.Status == StatusInternalServerError </span><span class="cov0" title="0">{
+                if len(logPrefix) != 0 </span><span class="cov0" title="0">{
+                        err = fmt.Errorf("%s: %w", logPrefix[0], err)
+                }</span>
+
+                <span class="cov0" title="0">r.logger.Error(err.Error())</span>
+        }
+
+        <span class="cov0" title="0">return c.JSON(body.Status, body)</span>
+}
+</pre>
+		
+		<pre class="file" id="file8" style="display: none">package httpserver
+
+import (
+        "context"
+        "errors"
+        "fmt"
+        "io"
+        "net/http"
+        "sync"
+        "time"
+
+        "github.com/labstack/echo/v4"
+        "github.com/labstack/echo/v4/middleware"
+        "github.com/outdead/golibs/httpserver/problemdetails"
+        "github.com/outdead/golibs/httpserver/validator"
+)
+
+// ShutdownTimeOut is time to terminate queries when quit signal given.
+const ShutdownTimeOut = 10 * time.Second
+
+// ErrLockedServer returned on repeated call Close() the HTTP server.
+var ErrLockedServer = errors.New("http server is locked")
+
+// Logger describes Error and Info functions.
+type Logger interface {
+        Infof(format string, args ...interface{})
+        Fatalf(format string, args ...interface{})
+        Debug(args ...interface{})
+        Error(args ...interface{})
+        Writer() io.Writer
+}
+
+// Binder represents Bind and BindAndValidate functions.
+type Binder interface {
+        Bind(c echo.Context, req interface{}) error
+        BindAndValidate(c echo.Context, req interface{}) error
+}
+
+// Responder represents ServeResult and ServeError functions.
+type Responder interface {
+        ServeResult(c echo.Context, i interface{}) error
+        ServeError(c echo.Context, err error, logPrefix ...string) error
+}
+
+// Option infects params to Server.
+type Option func(server *Server)
+
+// WithBinder injects Binder to Server.
+func WithBinder(binder Binder) Option <span class="cov0" title="0">{
+        return func(s *Server) </span><span class="cov0" title="0">{
+                s.Binder = binder
+        }</span>
+}
+
+// WithResponder injects Responder to Server.
+func WithResponder(responser Responder) Option <span class="cov0" title="0">{
+        return func(s *Server) </span><span class="cov0" title="0">{
+                s.Responder = responser
+        }</span>
+}
+
+func WithRecover(rec bool) Option <span class="cov0" title="0">{
+        return func(s *Server) </span><span class="cov0" title="0">{
+                s.recover = rec
+        }</span>
+}
+
+// A Server defines parameters for running an HTTP server.
+type Server struct {
+        Binder
+        Responder
+        Echo *echo.Echo
+
+        logger  Logger
+        errors  chan error
+        recover bool
+        quit    chan bool
+        wg      sync.WaitGroup
+}
+
+// NewServer allocates and returns a new Server.
+func NewServer(log Logger, errs chan error, options ...Option) *Server <span class="cov0" title="0">{
+        s := Server{
+                logger: log,
+                errors: errs,
+
+                quit: make(chan bool),
+        }
+
+        for _, option := range options </span><span class="cov0" title="0">{
+                option(&amp;s)
+        }</span>
+
+        <span class="cov0" title="0">if s.Binder == nil </span><span class="cov0" title="0">{
+                s.Binder = problemdetails.NewBinder(s.logger)
+        }</span>
+
+        <span class="cov0" title="0">if s.Responder == nil </span><span class="cov0" title="0">{
+                s.Responder = problemdetails.NewResponder(s.logger)
+        }</span>
+
+        <span class="cov0" title="0">s.Echo = s.newEcho()
+
+        return &amp;s</span>
+}
+
+// Serve initializes HTTP Server and runs it on received port.
+func (s *Server) Serve(port string) <span class="cov0" title="0">{
+        go func() </span><span class="cov0" title="0">{
+                if err := s.Echo.Start(":" + port); err != nil &amp;&amp; !errors.Is(err, http.ErrServerClosed) </span><span class="cov0" title="0">{
+                        // Report error if server is not closed by Echo#Shutdown.
+                        s.ReportError(fmt.Errorf("start http server: %w", err))
+                }</span>
+        }()
+
+        <span class="cov0" title="0">s.logger.Infof("http server started on port %s", port)
+
+        s.quit = make(chan bool)
+        s.wg.Add(1)
+
+        go func() </span><span class="cov0" title="0">{
+                defer s.wg.Done()
+
+                &lt;-s.quit
+                s.logger.Debug("stopping http server...")
+
+                ctx, cancel := context.WithTimeout(context.Background(), ShutdownTimeOut)
+                defer cancel()
+
+                if s.Echo != nil </span><span class="cov0" title="0">{
+                        if err := s.Echo.Shutdown(ctx); err != nil </span><span class="cov0" title="0">{
+                                s.ReportError(fmt.Errorf("shutdown http server: %w", err))
+                        }</span>
+                }
+        }()
+}
+
+// ReportError publishes error to the errors channel.
+// if you do not read errors from the errors channel then after the channel
+// buffer overflows the application exits with a fatal level and the
+// os.Exit(1) exit code.
+func (s *Server) ReportError(err error) <span class="cov0" title="0">{
+        if err != nil </span><span class="cov0" title="0">{
+                select </span>{
+                case s.errors &lt;- err:<span class="cov0" title="0"></span>
+                default:<span class="cov0" title="0">
+                        s.logger.Fatalf("http server error channel is locked: %s", err)</span>
+                }
+        }
+}
+
+// Close stops HTTP Server.
+func (s *Server) Close() error <span class="cov0" title="0">{
+        if s.quit == nil </span><span class="cov0" title="0">{
+                return ErrLockedServer
+        }</span>
+
+        <span class="cov0" title="0">select </span>{
+        case s.quit &lt;- true:<span class="cov0" title="0">
+                s.wg.Wait()
+                s.logger.Debug("stop http server success")
+
+                return nil</span>
+        default:<span class="cov0" title="0">
+                return ErrLockedServer</span>
+        }
+}
+
+func (s *Server) newEcho() *echo.Echo <span class="cov0" title="0">{
+        e := echo.New()
+        e.Use(middleware.CORS())
+
+        if s.recover </span><span class="cov0" title="0">{
+                e.Use(middleware.Recover())
+        }</span>
+
+        <span class="cov0" title="0">e.Validator = validator.New()
+
+        e.Logger.SetOutput(s.logger.Writer())
+        e.HideBanner = true
+        e.HidePort = true
+
+        e.HTTPErrorHandler = s.httpErrorHandler
+
+        return e</span>
+}
+
+// httpErrorHandler customizes error response.
+// @source: https://github.com/labstack/echo/issues/325
+func (s *Server) httpErrorHandler(err error, c echo.Context) <span class="cov0" title="0">{
+        if err = s.ServeError(c, err); err != nil </span><span class="cov0" title="0">{
+                s.ReportError(fmt.Errorf("error handle: %w", err))
+        }</span>
+}
+</pre>
+		
+		<pre class="file" id="file9" style="display: none">package validator
+
+import "errors"
+
+var (
+        // ErrNotFound is returned when data not found by identifier.
+        ErrNotFound = errors.New("not found")
+
+        // ErrDuplicateKey is returned when got duplicate key error from database.
+        ErrDuplicateKey = errors.New("duplicate key")
+
+        // ErrRequiredFieldMissed is returned when required param is empty in the request.
+        ErrRequiredFieldMissed = errors.New("is required")
+)
+
+// Delimiters for text representation of errors.
+const (
+        ErrorSeparator = "; "
+        FieldSeparator = " : "
+)
+
+// ValidationError contains field name and error message.
+type ValidationError struct {
+        Name   string `json:"name"`
+        Reason string `json:"reason"`
+}
+
+// NewValidationError creates and returns pointer to ValidationError.
+func NewValidationError(field, msg string) *ValidationError <span class="cov0" title="0">{
+        return &amp;ValidationError{Name: field, Reason: msg}
+}</span>
+
+// Error represents an error condition, with the nil value representing no error.
+func (ve *ValidationError) Error() string <span class="cov0" title="0">{
+        return ve.Name + FieldSeparator + ve.Reason
+}</span>
+
+// ValidationErrors is an array of ValidationError's for use in custom error
+// messages post validation.
+type ValidationErrors []ValidationError
+
+// Error represents an error condition, with the nil value representing no error.
+func (ves ValidationErrors) Error() string <span class="cov0" title="0">{
+        var message string
+
+        for i, ve := range ves </span><span class="cov0" title="0">{
+                message += ve.Error()
+
+                if i+1 != len(ves) </span><span class="cov0" title="0">{
+                        message += ErrorSeparator
+                }</span>
+        }
+
+        <span class="cov0" title="0">return message</span>
+}
+</pre>
+		
+		<pre class="file" id="file10" style="display: none">package validator
+
+import (
+        "errors"
+        "fmt"
+
+        "github.com/go-playground/validator/v10"
+)
+
+// Validator is a wrapper for external validation package. Allows extending validation rules.
+type Validator struct {
+        v *validator.Validate
+}
+
+// New returns a new instance of Validator with sane defaults.
+func New() *Validator <span class="cov0" title="0">{
+        return &amp;Validator{
+                v: validator.New(),
+        }
+}</span>
+
+// Validate implement Validator interface.
+func (v *Validator) Validate(i interface{}) error <span class="cov0" title="0">{
+        err := v.v.Struct(i)
+        if err == nil </span><span class="cov0" title="0">{
+                return nil
+        }</span>
+
+        <span class="cov0" title="0">var vErrs validator.ValidationErrors
+        if !errors.As(err, &amp;vErrs) </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        <span class="cov0" title="0">fields := make(ValidationErrors, 0, len(vErrs))
+
+        for _, vErr := range vErrs </span><span class="cov0" title="0">{
+                msg := fmt.Sprintf("invalid on '%s' rule", vErr.Tag())
+                valErr := NewValidationError(vErr.StructNamespace(), msg)
+                fields = append(fields, *valErr)
+        }</span>
+
+        <span class="cov0" title="0">return fields</span>
+}
+</pre>
+		
+		<pre class="file" id="file11" style="display: none">// Package jobticker provides a managed ticker for periodic job execution.
 // It wraps time.Ticker with start/stop controls and error handling.
 package jobticker
 
@@ -1294,7 +1841,7 @@ func (t *Ticker) executeHandler(startedAt time.Time) <span class="cov8" title="1
 }
 </pre>
 		
-		<pre class="file" id="file6" style="display: none">package jobticker
+		<pre class="file" id="file12" style="display: none">package jobticker
 
 import "time"
 
@@ -1313,7 +1860,7 @@ func WithMetrics(metrics Metrics) Option <span class="cov8" title="1">{
 }
 </pre>
 		
-		<pre class="file" id="file7" style="display: none">package logger
+		<pre class="file" id="file13" style="display: none">package logger
 
 import (
         "fmt"
@@ -1448,7 +1995,7 @@ func (log *Logger) Close() error <span class="cov8" title="1">{
 }
 </pre>
 		
-		<pre class="file" id="file8" style="display: none">package logger
+		<pre class="file" id="file14" style="display: none">package logger
 
 import (
         "github.com/bwmarrin/discordgo"
@@ -1463,7 +2010,7 @@ func WithDiscordSession(session *discordgo.Session) Option <span class="cov0" ti
 }
 </pre>
 		
-		<pre class="file" id="file9" style="display: none">package random
+		<pre class="file" id="file15" style="display: none">package random
 
 import (
         crand "crypto/rand"
@@ -1482,7 +2029,7 @@ func IntStrong(from, to int) int <span class="cov8" title="1">{
 }</span>
 </pre>
 		
-		<pre class="file" id="file10" style="display: none">package times
+		<pre class="file" id="file16" style="display: none">package times
 
 import (
         "fmt"
@@ -1533,7 +2080,7 @@ func FmtDuration(duration time.Duration, withSeconds ...bool) string <span class
 }
 </pre>
 		
-		<pre class="file" id="file11" style="display: none">package times
+		<pre class="file" id="file17" style="display: none">package times
 
 import (
         "errors"
@@ -1595,7 +2142,7 @@ func ParseOnlyTimeSafe(strtime string) (hour, minute, second uint) <span class="
 }</span>
 </pre>
 		
-		<pre class="file" id="file12" style="display: none">// Package times provides custom time handling utilities.
+		<pre class="file" id="file18" style="display: none">// Package times provides custom time handling utilities.
 package times
 
 import (
@@ -1650,7 +2197,7 @@ func (t *SQLTime) Scan(v interface{}) error <span class="cov8" title="1">{
 }
 </pre>
 		
-		<pre class="file" id="file13" style="display: none">// Package ttlcounter provides a thread-safe TTL counter.
+		<pre class="file" id="file19" style="display: none">// Package ttlcounter provides a thread-safe TTL counter.
 // All methods are safe for concurrent use by multiple goroutines.
 // Could be useful for scenarios like rate limiting, tracking recent
 // activity, or any case where you need to count events but only care
