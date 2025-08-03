@@ -81,7 +81,7 @@
 				
 				<option value="file12">github.com/outdead/golibs/jobticker/options.go (100.0%)</option>
 				
-				<option value="file13">github.com/outdead/golibs/logger/logger.go (67.7%)</option>
+				<option value="file13">github.com/outdead/golibs/logger/logger.go (65.6%)</option>
 				
 				<option value="file14">github.com/outdead/golibs/logger/options.go (0.0%)</option>
 				
@@ -1983,6 +1983,12 @@ func (log *Logger) SetConfig(cfg *Config, options ...Option) error <span class="
 
         <span class="cov8" title="1">return nil</span>
 }
+
+// Writer returns the current writer used by the logger.
+// This can be used to redirect the logger's output or integrate with other systems.
+func (log *Logger) Writer() io.Writer <span class="cov0" title="0">{
+        return log.Logger.Writer()
+}</span>
 
 // Close implements the io.Closer interface for the Logger.
 // Currently, it doesn't perform any cleanup but is provided for future compatibility.
