@@ -71,29 +71,31 @@
 				
 				<option value="file7">github.com/outdead/golibs/httpserver/problemdetails/responder.go (0.0%)</option>
 				
-				<option value="file8">github.com/outdead/golibs/httpserver/server.go (0.0%)</option>
+				<option value="file8">github.com/outdead/golibs/httpserver/query.go (0.0%)</option>
 				
-				<option value="file9">github.com/outdead/golibs/httpserver/validator/error.go (0.0%)</option>
+				<option value="file9">github.com/outdead/golibs/httpserver/server.go (0.0%)</option>
 				
-				<option value="file10">github.com/outdead/golibs/httpserver/validator/validator.go (0.0%)</option>
+				<option value="file10">github.com/outdead/golibs/httpserver/validator/error.go (0.0%)</option>
 				
-				<option value="file11">github.com/outdead/golibs/jobticker/jobticker.go (100.0%)</option>
+				<option value="file11">github.com/outdead/golibs/httpserver/validator/validator.go (0.0%)</option>
 				
-				<option value="file12">github.com/outdead/golibs/jobticker/options.go (100.0%)</option>
+				<option value="file12">github.com/outdead/golibs/jobticker/jobticker.go (100.0%)</option>
 				
-				<option value="file13">github.com/outdead/golibs/logger/logger.go (65.6%)</option>
+				<option value="file13">github.com/outdead/golibs/jobticker/options.go (100.0%)</option>
 				
-				<option value="file14">github.com/outdead/golibs/logger/options.go (0.0%)</option>
+				<option value="file14">github.com/outdead/golibs/logger/logger.go (65.6%)</option>
 				
-				<option value="file15">github.com/outdead/golibs/random/random.go (100.0%)</option>
+				<option value="file15">github.com/outdead/golibs/logger/options.go (0.0%)</option>
 				
-				<option value="file16">github.com/outdead/golibs/times/format.go (100.0%)</option>
+				<option value="file16">github.com/outdead/golibs/random/random.go (100.0%)</option>
 				
-				<option value="file17">github.com/outdead/golibs/times/parse.go (100.0%)</option>
+				<option value="file17">github.com/outdead/golibs/times/format.go (100.0%)</option>
 				
-				<option value="file18">github.com/outdead/golibs/times/sqltime.go (100.0%)</option>
+				<option value="file18">github.com/outdead/golibs/times/parse.go (100.0%)</option>
 				
-				<option value="file19">github.com/outdead/golibs/ttlcounter/counter.go (95.9%)</option>
+				<option value="file19">github.com/outdead/golibs/times/sqltime.go (100.0%)</option>
+				
+				<option value="file20">github.com/outdead/golibs/ttlcounter/counter.go (95.9%)</option>
 				
 				</select>
 			</div>
@@ -1327,6 +1329,139 @@ func (r *Responder) ServeError(c echo.Context, err error, logPrefix ...string) e
 		<pre class="file" id="file8" style="display: none">package httpserver
 
 import (
+        "net/url"
+        "strconv"
+        "strings"
+
+        "github.com/labstack/echo/v4"
+)
+
+// ReplacementFields contains the fields that need to be replaced in the query string.
+type ReplacementFields struct {
+        // Fields that apply to the entire row.
+        Keys []string
+
+        // Fields related to the filter key `q`, which are then included in the SQL query.
+        Query []string
+}
+
+type Param struct {
+        Q       map[string]string `json:"q"`
+        Sort    string            `json:"sort"`
+        Offset  int               `json:"offset"`
+        Limit   int               `json:"limit"`
+        Mutator map[string]string `json:"mutator"`
+}
+
+func NewParam() *Param <span class="cov0" title="0">{
+        return &amp;Param{
+                Q:       make(map[string]string),
+                Mutator: make(map[string]string),
+        }
+}</span>
+
+// ParseQueryString parses the query string, does unescaping.
+func (s *Server) ParseQueryString(c echo.Context, mapData *ReplacementFields) (*Param, error) <span class="cov0" title="0">{ //nolint: cyclop, lll // nothing to simplify
+        qStr := c.QueryString()
+
+        if mapData != nil &amp;&amp; mapData.Keys != nil </span><span class="cov0" title="0">{
+                r := strings.NewReplacer(mapData.Keys...)
+                qStr = r.Replace(qStr)
+        }</span>
+
+        <span class="cov0" title="0">param := NewParam()
+
+        for _, i := range strings.Split(qStr, "&amp;") </span><span class="cov0" title="0">{
+                qSec := strings.Split(i, "=")
+
+                if len(qSec) &lt;= 1 </span><span class="cov0" title="0">{
+                        continue</span>
+                }
+
+                <span class="cov0" title="0">key := qSec[0]
+                value := qSec[1]
+
+                var err error
+
+                switch key </span>{
+                case "q":<span class="cov0" title="0">
+                        param.Q, err = parseQuery(value, mapData)</span>
+                case "m":<span class="cov0" title="0">
+                        param.Mutator, err = parseMutators(value)</span>
+                case "sort":<span class="cov0" title="0">
+                        param.Sort, err = url.QueryUnescape(value)</span>
+                case "offset":<span class="cov0" title="0">
+                        param.Offset, err = parseInt(value)</span>
+                case "limit":<span class="cov0" title="0">
+                        param.Limit, err = parseInt(value)</span>
+                }
+
+                <span class="cov0" title="0">if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+        }
+
+        <span class="cov0" title="0">return param, nil</span>
+}
+
+func parseQuery(value string, mapData *ReplacementFields) (map[string]string, error) <span class="cov0" title="0">{
+        result := make(map[string]string)
+
+        if mapData != nil &amp;&amp; mapData.Query != nil </span><span class="cov0" title="0">{
+                r := strings.NewReplacer(mapData.Query...)
+                value = r.Replace(value)
+        }</span>
+
+        <span class="cov0" title="0">queryString, err := url.QueryUnescape(value)
+        if err != nil </span><span class="cov0" title="0">{
+                return result, err
+        }</span>
+
+        <span class="cov0" title="0">qsplit := strings.Split(queryString, ",")
+        for _, qq := range qsplit </span><span class="cov0" title="0">{
+                qpar := strings.Split(qq, ":")
+                if len(qpar) == 2 </span><span class="cov0" title="0">{ //nolint:mnd // Not a magic, need to validate couples
+                        result[qpar[0]] = qpar[1]
+                }</span>
+        }
+
+        <span class="cov0" title="0">return result, nil</span>
+}
+
+func parseMutators(value string) (map[string]string, error) <span class="cov0" title="0">{
+        result := make(map[string]string)
+
+        muts, err := url.QueryUnescape(value)
+        if err != nil </span><span class="cov0" title="0">{
+                return result, err
+        }</span>
+
+        <span class="cov0" title="0">mutators := strings.Split(muts, ",")
+
+        for _, m := range mutators </span><span class="cov0" title="0">{
+                if m == "" </span><span class="cov0" title="0">{
+                        continue</span>
+                }
+
+                <span class="cov0" title="0">result[m] = m</span>
+        }
+
+        <span class="cov0" title="0">return result, nil</span>
+}
+
+func parseInt(value string) (int, error) <span class="cov0" title="0">{
+        offset, err2 := url.QueryUnescape(value)
+        if err2 != nil </span><span class="cov0" title="0">{
+                return 0, err2
+        }</span>
+
+        <span class="cov0" title="0">return strconv.Atoi(offset)</span>
+}
+</pre>
+		
+		<pre class="file" id="file9" style="display: none">package httpserver
+
+import (
         "context"
         "errors"
         "fmt"
@@ -1520,7 +1655,7 @@ func (s *Server) httpErrorHandler(err error, c echo.Context) <span class="cov0" 
 }
 </pre>
 		
-		<pre class="file" id="file9" style="display: none">package validator
+		<pre class="file" id="file10" style="display: none">package validator
 
 import "errors"
 
@@ -1577,7 +1712,7 @@ func (ves ValidationErrors) Error() string <span class="cov0" title="0">{
 }
 </pre>
 		
-		<pre class="file" id="file10" style="display: none">package validator
+		<pre class="file" id="file11" style="display: none">package validator
 
 import (
         "errors"
@@ -1622,7 +1757,7 @@ func (v *Validator) Validate(i interface{}) error <span class="cov0" title="0">{
 }
 </pre>
 		
-		<pre class="file" id="file11" style="display: none">// Package jobticker provides a managed ticker for periodic job execution.
+		<pre class="file" id="file12" style="display: none">// Package jobticker provides a managed ticker for periodic job execution.
 // It wraps time.Ticker with start/stop controls and error handling.
 package jobticker
 
@@ -1841,7 +1976,7 @@ func (t *Ticker) executeHandler(startedAt time.Time) <span class="cov8" title="1
 }
 </pre>
 		
-		<pre class="file" id="file12" style="display: none">package jobticker
+		<pre class="file" id="file13" style="display: none">package jobticker
 
 import "time"
 
@@ -1860,7 +1995,7 @@ func WithMetrics(metrics Metrics) Option <span class="cov8" title="1">{
 }
 </pre>
 		
-		<pre class="file" id="file13" style="display: none">package logger
+		<pre class="file" id="file14" style="display: none">package logger
 
 import (
         "fmt"
@@ -2001,7 +2136,7 @@ func (log *Logger) Close() error <span class="cov8" title="1">{
 }
 </pre>
 		
-		<pre class="file" id="file14" style="display: none">package logger
+		<pre class="file" id="file15" style="display: none">package logger
 
 import (
         "github.com/bwmarrin/discordgo"
@@ -2016,7 +2151,7 @@ func WithDiscordSession(session *discordgo.Session) Option <span class="cov0" ti
 }
 </pre>
 		
-		<pre class="file" id="file15" style="display: none">package random
+		<pre class="file" id="file16" style="display: none">package random
 
 import (
         crand "crypto/rand"
@@ -2035,7 +2170,7 @@ func IntStrong(from, to int) int <span class="cov8" title="1">{
 }</span>
 </pre>
 		
-		<pre class="file" id="file16" style="display: none">package times
+		<pre class="file" id="file17" style="display: none">package times
 
 import (
         "fmt"
@@ -2086,7 +2221,7 @@ func FmtDuration(duration time.Duration, withSeconds ...bool) string <span class
 }
 </pre>
 		
-		<pre class="file" id="file17" style="display: none">package times
+		<pre class="file" id="file18" style="display: none">package times
 
 import (
         "errors"
@@ -2148,7 +2283,7 @@ func ParseOnlyTimeSafe(strtime string) (hour, minute, second uint) <span class="
 }</span>
 </pre>
 		
-		<pre class="file" id="file18" style="display: none">// Package times provides custom time handling utilities.
+		<pre class="file" id="file19" style="display: none">// Package times provides custom time handling utilities.
 package times
 
 import (
@@ -2203,7 +2338,7 @@ func (t *SQLTime) Scan(v interface{}) error <span class="cov8" title="1">{
 }
 </pre>
 		
-		<pre class="file" id="file19" style="display: none">// Package ttlcounter provides a thread-safe TTL counter.
+		<pre class="file" id="file20" style="display: none">// Package ttlcounter provides a thread-safe TTL counter.
 // All methods are safe for concurrent use by multiple goroutines.
 // Could be useful for scenarios like rate limiting, tracking recent
 // activity, or any case where you need to count events but only care
