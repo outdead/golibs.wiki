@@ -1201,20 +1201,26 @@ func NewError(err error) *Error <span class="cov0" title="0">{
         body := NewInternalServerError()
 
         if ok := errors.As(err, &amp;body); !ok </span><span class="cov0" title="0">{
-                switch e := err.(type) </span>{ //nolint:errorlint, varnamelen // errors.As is too annoying in this case.
-                case *validator.ValidationError:<span class="cov0" title="0">
-                        body = NewValidationError(*e)
-                        if e.Name == "" </span><span class="cov0" title="0">{
-                                body.Detail = e.Reason
+                var (
+                        validationError  *validator.ValidationError
+                        validationErrors *validator.ValidationErrors
+                        httpError        *echo.HTTPError
+                )
+
+                switch </span>{
+                case errors.As(err, &amp;validationError):<span class="cov0" title="0">
+                        body = NewValidationError(*validationError)
+                        if validationError.Name == "" </span><span class="cov0" title="0">{
+                                body.Detail = validationError.Reason
+                                body.InvalidParams = validator.ValidationErrors{}
                         }</span>
-                case validator.ValidationErrors:<span class="cov0" title="0">
-                        body = NewValidationError(e...)</span>
-                case *echo.HTTPError:<span class="cov0" title="0">
-                        body = NewHTTPError(e)</span>
-                default:<span class="cov0" title="0">
-                        if errors.Is(err, validator.ErrNotFound) </span><span class="cov0" title="0">{
-                                body = NewNotFoundError(err)
-                        }</span>
+                case errors.As(err, &amp;validationErrors):<span class="cov0" title="0">
+                        body = NewValidationError(*validationErrors...)</span>
+                case errors.As(err, &amp;httpError):<span class="cov0" title="0">
+                        body = NewHTTPError(httpError)</span>
+                case errors.Is(err, validator.ErrNotFound):<span class="cov0" title="0">
+                        body = NewNotFoundError(err)</span>
+                default:<span class="cov0" title="0"></span>
                 }
         }
 
@@ -1362,24 +1368,24 @@ func NewParam() *Param <span class="cov0" title="0">{
 
 // ParseQueryString parses the query string, does unescaping.
 func (s *Server) ParseQueryString(c echo.Context, mapData *ReplacementFields) (*Param, error) <span class="cov0" title="0">{ //nolint: cyclop, lll // nothing to simplify
-        qStr := c.QueryString()
+        rawQuery := c.QueryString()
 
         if mapData != nil &amp;&amp; mapData.Keys != nil </span><span class="cov0" title="0">{
                 r := strings.NewReplacer(mapData.Keys...)
-                qStr = r.Replace(qStr)
+                rawQuery = r.Replace(rawQuery)
         }</span>
 
         <span class="cov0" title="0">param := NewParam()
 
-        for _, i := range strings.Split(qStr, "&amp;") </span><span class="cov0" title="0">{
-                qSec := strings.Split(i, "=")
+        for _, condition := range strings.Split(rawQuery, "&amp;") </span><span class="cov0" title="0">{
+                couple := strings.Split(condition, "=")
 
-                if len(qSec) &lt;= 1 </span><span class="cov0" title="0">{
+                if len(couple) &lt;= 1 </span><span class="cov0" title="0">{
                         continue</span>
                 }
 
-                <span class="cov0" title="0">key := qSec[0]
-                value := qSec[1]
+                <span class="cov0" title="0">key := couple[0]
+                value := couple[1]
 
                 var err error
 
