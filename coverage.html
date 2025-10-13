@@ -1721,6 +1721,8 @@ func (ves ValidationErrors) Error() string <span class="cov0" title="0">{
 import (
         "errors"
         "fmt"
+        "reflect"
+        "strings"
 
         "github.com/go-playground/validator/v10"
 )
@@ -1732,10 +1734,24 @@ type Validator struct {
 
 // New returns a new instance of Validator with sane defaults.
 func New() *Validator <span class="cov0" title="0">{
-        return &amp;Validator{
-                v: validator.New(),
-        }
-}</span>
+        const couple = 2
+
+        validat := validator.New()
+
+        validat.RegisterTagNameFunc(func(fld reflect.StructField) string </span><span class="cov0" title="0">{
+                name := strings.SplitN(fld.Tag.Get("json"), ",", couple)[0]
+
+                if name == "-" </span><span class="cov0" title="0">{
+                        return ""
+                }</span>
+
+                <span class="cov0" title="0">return name</span>
+        })
+
+        <span class="cov0" title="0">return &amp;Validator{
+                v: validat,
+        }</span>
+}
 
 // Validate implement Validator interface.
 func (v *Validator) Validate(i interface{}) error <span class="cov0" title="0">{
