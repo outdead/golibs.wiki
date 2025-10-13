@@ -1203,7 +1203,7 @@ func NewError(err error) *Error <span class="cov0" title="0">{
         if ok := errors.As(err, &amp;body); !ok </span><span class="cov0" title="0">{
                 var (
                         validationError  *validator.ValidationError
-                        validationErrors *validator.ValidationErrors
+                        validationErrors validator.ValidationErrors
                         httpError        *echo.HTTPError
                 )
 
@@ -1212,15 +1212,13 @@ func NewError(err error) *Error <span class="cov0" title="0">{
                         body = NewValidationError(*validationError)
                         if validationError.Name == "" </span><span class="cov0" title="0">{
                                 body.Detail = validationError.Reason
-                                body.InvalidParams = validator.ValidationErrors{}
                         }</span>
                 case errors.As(err, &amp;validationErrors):<span class="cov0" title="0">
-                        body = NewValidationError(*validationErrors...)</span>
+                        body = NewValidationError(validationErrors...)</span>
                 case errors.As(err, &amp;httpError):<span class="cov0" title="0">
                         body = NewHTTPError(httpError)</span>
                 case errors.Is(err, validator.ErrNotFound):<span class="cov0" title="0">
                         body = NewNotFoundError(err)</span>
-                default:<span class="cov0" title="0"></span>
                 }
         }
 
