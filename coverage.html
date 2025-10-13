@@ -1753,7 +1753,7 @@ func (v *Validator) Validate(i interface{}) error <span class="cov0" title="0">{
 
         for _, vErr := range vErrs </span><span class="cov0" title="0">{
                 msg := fmt.Sprintf("invalid on '%s' rule", vErr.Tag())
-                valErr := NewValidationError(vErr.Tag(), msg)
+                valErr := NewValidationError(vErr.Field(), msg)
                 fields = append(fields, *valErr)
         }</span>
 
